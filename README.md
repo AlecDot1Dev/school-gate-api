@@ -1,6 +1,6 @@
 # School Gate API
 
-[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+[![CI](https://github.com/AlecDot1Dev/school-gate-api/actions/workflows/ci.yml/badge.svg)](https://github.com/AlecDot1Dev/school-gate-api/actions/workflows/ci.yml)
 
 A **Java 25 / Spring Boot 4** REST backend for school attendance. A guard scans a student's QR ID card at the gate; the API decides whether the student is **on time, late, leaving, or scanning twice**, records it, and produces the **daily attendance report**.
 
