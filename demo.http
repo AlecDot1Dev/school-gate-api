@@ -1,18 +1,38 @@
 ### School Gate API: demo requests (run "docker compose up --build" first).
 ### Works with IntelliJ's HTTP Client or the VS Code "REST Client" extension.
+### Run the two login requests first: the other requests reuse their tokens.
 
 @base = http://localhost:8080
 @school = 11111111-1111-1111-1111-111111111111
 @gate = 22222222-2222-2222-2222-222222222222
 
-### Health check
+### Health check (public)
 GET {{base}}/actuator/health
 
-### List the demo school's students
+### Without a token: 401
 GET {{base}}/api/students?schoolId={{school}}
+
+### Log in as the demo admin (HTTP Basic) -> JWT
+# @name adminLogin
+POST {{base}}/api/auth/token
+Authorization: Basic admin admin-demo-pass
+
+### Log in as the demo guard -> JWT
+# @name guardLogin
+POST {{base}}/api/auth/token
+Authorization: Basic guard guard-demo-pass
+
+### List the demo school's students (admin)
+GET {{base}}/api/students?schoolId={{school}}
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+### Guards can't manage students: 403
+GET {{base}}/api/students?schoolId={{school}}
+Authorization: Bearer {{guardLogin.response.body.accessToken}}
 
 ### Add a student (201 Created + Location header)
 POST {{base}}/api/students
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
 Content-Type: application/json
 
 {
@@ -26,12 +46,14 @@ Content-Type: application/json
 
 ### Invalid student (400 with every bad field listed)
 POST {{base}}/api/students
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
 Content-Type: application/json
 
 { "schoolId": "{{school}}", "studentNumber": "", "lastName": "" }
 
-### Ana scans in at 07:30 Manila time (ON_TIME). Change clientId to scan again.
+### Guard scans Ana in at 07:30 Manila time (ON_TIME). Change clientId to scan again.
 POST {{base}}/api/check-ins
+Authorization: Bearer {{guardLogin.response.body.accessToken}}
 Content-Type: application/json
 
 {
@@ -43,6 +65,7 @@ Content-Type: application/json
 
 ### Same clientId again: 200 with "replayed": true, nothing saved twice
 POST {{base}}/api/check-ins
+Authorization: Bearer {{guardLogin.response.body.accessToken}}
 Content-Type: application/json
 
 {
@@ -54,6 +77,7 @@ Content-Type: application/json
 
 ### Ben arrives at 08:05 (LATE)
 POST {{base}}/api/check-ins
+Authorization: Bearer {{guardLogin.response.body.accessToken}}
 Content-Type: application/json
 
 {
@@ -65,6 +89,7 @@ Content-Type: application/json
 
 ### Unknown card (404)
 POST {{base}}/api/check-ins
+Authorization: Bearer {{guardLogin.response.body.accessToken}}
 Content-Type: application/json
 
 {
@@ -75,3 +100,20 @@ Content-Type: application/json
 
 ### Attendance for Monday 23 Nov 2026: Ana present, Ben late, the rest absent
 GET {{base}}/api/attendance?schoolId={{school}}&date=2026-11-23
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+### Spring Batch: import students from CSV (4 imported, 2 skipped with reasons)
+POST {{base}}/api/students/import?schoolId={{school}}
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="students.csv"
+Content-Type: text/csv
+
+< ./samples/students.csv
+--boundary--
+
+### Sync students from the (fake, demo) school information system
+POST {{base}}/api/schools/{{school}}/sis-sync
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
