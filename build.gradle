@@ -52,3 +52,8 @@ tasks.named('test') {
 		exceptionFormat 'full'
 	}
 }
+
+// A fixed jar name, so the Dockerfile doesn't depend on the version number.
+tasks.named('bootJar') {
+	archiveFileName = 'app.jar'
+}
