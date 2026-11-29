@@ -1,5 +1,7 @@
 package dev.alecescasa.schoolgate.common;
 
+import dev.alecescasa.schoolgate.sis.SisRejectedException;
+import dev.alecescasa.schoolgate.sis.SisUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -38,6 +40,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     ProblemDetail conflict(ConflictException ex) {
         return problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
+    }
+
+    /** The outside school information system is down, even after retries. */
+    @ExceptionHandler(SisUnavailableException.class)
+    ProblemDetail sisUnavailable(SisUnavailableException ex) {
+        log.warn("SIS unavailable: {}", ex.getMessage());
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "School information system unavailable",
+                "The school information system did not respond. Please try again later.");
+    }
+
+    /** The outside system refused our request: a problem on the integration side, not the caller's. */
+    @ExceptionHandler(SisRejectedException.class)
+    ProblemDetail sisRejected(SisRejectedException ex) {
+        log.warn("SIS rejected the request: {}", ex.getMessage());
+        return problem(HttpStatus.BAD_GATEWAY, "School information system error", ex.getMessage());
     }
 
     /** A database constraint stopped the write, e.g. two requests creating the same thing at once. */
