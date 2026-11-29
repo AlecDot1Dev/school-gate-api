@@ -17,6 +17,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
@@ -25,6 +27,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.UUID;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -40,6 +43,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class CheckInRollbackIntegrationTest {
+
+    // A signed-in admin / guard, without going through the login endpoint (see AuthIntegrationTest for that).
+    static final JwtRequestPostProcessor ADMIN = jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+    static final JwtRequestPostProcessor GUARD = jwt().authorities(new SimpleGrantedAuthority("ROLE_GUARD"));
 
     @Autowired
     MockMvc mvc;
@@ -71,7 +78,7 @@ class CheckInRollbackIntegrationTest {
         doThrow(new IllegalStateException("audit store is down"))
                 .when(auditWriter).write(any(), any(), any(), any());
 
-        mvc.perform(post("/api/check-ins")
+        mvc.perform(post("/api/check-ins").with(GUARD)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"clientId": "%s", "gateId": "%s", "token": "%s", "scannedAt": "2026-11-22T23:30:00Z"}

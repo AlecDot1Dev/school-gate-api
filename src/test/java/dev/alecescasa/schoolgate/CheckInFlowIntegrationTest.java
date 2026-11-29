@@ -13,6 +13,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -20,6 +22,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.UUID;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -36,6 +39,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class CheckInFlowIntegrationTest {
+
+    // A signed-in admin / guard, without going through the login endpoint (see AuthIntegrationTest for that).
+    static final JwtRequestPostProcessor ADMIN = jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+    static final JwtRequestPostProcessor GUARD = jwt().authorities(new SimpleGrantedAuthority("ROLE_GUARD"));
 
     // Monday 23 Nov 2026 in Manila (UTC+8). In the past, so no scan is capped as "future".
     private static final String DAY = "2026-11-23";
@@ -65,7 +72,7 @@ class CheckInFlowIntegrationTest {
 
     @Test
     void aStudentIsCreatedScannedInAndOutAndShowsAsPresent() throws Exception {
-        String created = mvc.perform(post("/api/students")
+        String created = mvc.perform(post("/api/students").with(ADMIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"schoolId": "%s", "studentNumber": "s-001", "firstName": "Ana",
@@ -102,7 +109,7 @@ class CheckInFlowIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.outcome").value("OUT"));
 
-        mvc.perform(get("/api/attendance").param("schoolId", school.getId().toString()).param("date", DAY))
+        mvc.perform(get("/api/attendance").with(ADMIN).param("schoolId", school.getId().toString()).param("date", DAY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totals.present").value(1))
                 .andExpect(jsonPath("$.totals.absent").value(0))
@@ -120,7 +127,7 @@ class CheckInFlowIntegrationTest {
 
     @Test
     void aStudentWithNoScanIsAbsent() throws Exception {
-        mvc.perform(post("/api/students")
+        mvc.perform(post("/api/students").with(ADMIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"schoolId": "%s", "studentNumber": "S-002", "firstName": "Ben",
@@ -128,7 +135,7 @@ class CheckInFlowIntegrationTest {
                                 """.formatted(school.getId())))
                 .andExpect(status().isCreated());
 
-        mvc.perform(get("/api/attendance").param("schoolId", school.getId().toString()).param("date", DAY))
+        mvc.perform(get("/api/attendance").with(ADMIN).param("schoolId", school.getId().toString()).param("date", DAY))
                 .andExpect(jsonPath("$.totals.absent").value(1))
                 .andExpect(jsonPath("$.students[0].status").value("ABSENT"));
     }
@@ -146,14 +153,14 @@ class CheckInFlowIntegrationTest {
                 {"schoolId": "%s", "studentNumber": "S-003", "lastName": "Santos",
                  "gradeLevel": "Grade 6", "section": "Mabini"}
                 """.formatted(school.getId());
-        mvc.perform(post("/api/students").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post("/api/students").with(ADMIN).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated());
-        mvc.perform(post("/api/students").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post("/api/students").with(ADMIN).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict());
     }
 
     private ResultActions scan(UUID clientId, String token, String scannedAt) throws Exception {
-        return mvc.perform(post("/api/check-ins")
+        return mvc.perform(post("/api/check-ins").with(GUARD)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"clientId": "%s", "gateId": "%s", "token": "%s", "scannedAt": "%s"}
