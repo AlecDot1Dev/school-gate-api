@@ -4,7 +4,7 @@
 
 A **Java 25 / Spring Boot 4** REST backend for school attendance. A guard scans a student's QR ID card at the gate; the API decides whether the student is **on time, late, leaving, or scanning twice**, records it, and produces the **daily attendance report**.
 
-It is a rebuild of the backend of **School Gate**, my own production app (Next.js + Supabase). In the original, the attendance rules lived in a PostgreSQL stored procedure. Here they live in a **layered, unit-tested Java service**, with a transactional write path, an AOP audit log, JWT security, a Spring Batch CSV import, an integration with an outside school information system, and integration tests against a real PostgreSQL.
+It is a rebuild of the backend of **School Gate**, an attendance app I built myself (Next.js + Supabase), running on a demo school with made-up data. In the original, the attendance rules lived in a PostgreSQL stored procedure. Here they live in a **layered, unit-tested Java service**, with a transactional write path, an AOP audit log, JWT security, a Spring Batch CSV import, an integration with an outside school information system, and integration tests against a real PostgreSQL.
 
 **Tech:** Java 25 · Spring Boot 4.2 (Spring Framework 7) · Spring Web MVC · Spring Data JPA / Hibernate · Spring Security (JWT) · Spring Batch · RestClient + `@Retryable` · PostgreSQL 17 · Flyway · Bean Validation · Spring AOP · JUnit 5 · Mockito · Spock (Groovy) · Testcontainers · Gradle (Groovy DSL) · Docker Compose · GitHub Actions
 
